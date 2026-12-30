@@ -10,14 +10,14 @@ UVIL is an independent language implementation. Rust is the implementation langu
 
 ## Project status
 
-This repository is at the greenfield bootstrap stage. The initial implementation is a deliberately small vertical slice, not a claim that the full language or all roadmap milestones are complete.
+This repository is at the greenfield bootstrap stage. The initial implementation is a deliberately small vertical slice with an Int64/String static checker and interpreter, not a claim that the full language or all roadmap milestones are complete.
 
 | Area | Status |
 |---|---|
 | Project charter and architecture | Initial specification |
 | Lexer, parser, AST | Bootstrap implementation |
 | Interpreter / execution | Bootstrap implementation |
-| Type system and contracts | Planned / staged |
+| Bootstrap Int64/String type checker | Implemented |
 | Bytecode compiler and VM | Planned |
 | Proof kernel and certificates | Planned |
 | Math, research, agent and epistemic modules | Planned |
@@ -74,6 +74,7 @@ Requires a current stable Rust toolchain.
 ```sh
 cargo build --workspace
 cargo test --workspace
+cargo run -- check examples/hello.uv
 cargo run -- run examples/hello.uv
 ```
 
