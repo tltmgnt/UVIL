@@ -329,4 +329,60 @@ mod tests {
         assert!(run("print(\"line1\\nline2\");").is_ok());
     }
 
+    #[test]
+    fn typed_ir_lowering_and_verification_accepts_valid_program() {
+        let program = parse_program("let n = 6 * 7; print(n);").unwrap();
+        let ir = lower_to_ir(&program).unwrap();
+        assert_eq!(ir.version, 1);
+        assert!(verify_ir(&ir).is_ok());
+    }
+
+    #[test]
+    fn typed_ir_verifier_rejects_undefined_load() {
+        let ir = TypedIr {
+            version: 1,
+            statements: vec![IrStmt::Print(IrExpr {
+                ty: StaticType::Int,
+                kind: IrExprKind::Load("missing".into()),
+            })],
+        };
+        assert!(verify_ir(&ir).unwrap_err().contains("undefined variable"));
+    }
+
+    #[test]
+    fn typed_ir_verifier_rejects_mismatched_arithmetic_types() {
+        let ir = TypedIr {
+            version: 1,
+            statements: vec![IrStmt::Print(IrExpr {
+                ty: StaticType::Int,
+                kind: IrExprKind::Binary(
+                    Box::new(IrExpr { ty: StaticType::Str, kind: IrExprKind::Str("x".into()) }),
+                    Op::Add,
+                    Box::new(IrExpr { ty: StaticType::Int, kind: IrExprKind::Int(1) }),
+                ),
+            })],
+        };
+        assert!(verify_ir(&ir).unwrap_err().contains("invalid operand"));
+    }
+
+    #[test]
+    fn typed_ir_verifier_rejects_unknown_version() {
+        let ir = TypedIr { version: 99, statements: vec![] };
+        assert!(verify_ir(&ir).unwrap_err().contains("unsupported typed IR version"));
+    }
+
+    #[test]
+    fn execution_uses_verified_ir_semantics() {
+        let program = parse_program("let n = (8 - 2) * 3;").unwrap();
+        let ir = lower_to_ir(&program).unwrap();
+        verify_ir(&ir).unwrap();
+        let mut env = HashMap::new();
+        if let IrStmt::Let(_, expression) = &ir.statements[0] {
+            assert!(matches!(eval_ir_expr(expression, &env).unwrap(), Value::Int(18)));
+        } else {
+            panic!("expected IR let statement");
+        }
+        env.clear();
+    }
+
 }
