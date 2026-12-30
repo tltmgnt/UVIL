@@ -1,0 +1,3 @@
+let answer = 40 + 2;
+print("UVIL bootstrap");
+print(answer);
