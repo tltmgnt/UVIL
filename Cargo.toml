@@ -1,0 +1,12 @@
+[package]
+name = "uvil"
+version = "0.1.0"
+edition = "2021"
+description = "Universal Verified Intelligence Language bootstrap interpreter"
+license = "Apache-2.0"
+
+[[bin]]
+name = "uvil"
+path = "src/main.rs"
+
+[dependencies]
