@@ -469,4 +469,60 @@ mod tests {
         env.clear();
     }
 
+    #[test]
+    fn bytecode_compiler_emits_versioned_program() {
+        let ast=parse_program("let x = 2 + 3 * 4; print(x);").unwrap();
+        let ir=lower_to_ir(&ast).unwrap();
+        let bc=compile_bytecode(&ir).unwrap();
+        assert_eq!(bc.version,1);
+        assert_eq!(bc.instructions.last(),Some(&Instruction::Halt));
+        assert!(verify_bytecode(&bc).is_ok());
+    }
+
+    #[test]
+    fn bytecode_vm_executes_arithmetic_and_strings() {
+        let ast=parse_program("let x = (8 - 2) * 3; print(x); print(\"done\");").unwrap();
+        let ir=lower_to_ir(&ast).unwrap();
+        let bc=compile_bytecode(&ir).unwrap();
+        assert_eq!(execute_bytecode(&bc).unwrap(),vec![Value::Int(18),Value::Str("done".into())]);
+    }
+
+    #[test]
+    fn bytecode_verifier_rejects_uninitialized_local() {
+        let bc=Bytecode{version:1,local_types:vec![StaticType::Int],instructions:vec![Instruction::LoadLocal(0),Instruction::Print,Instruction::Halt]};
+        assert!(verify_bytecode(&bc).unwrap_err().contains("uninitialized"));
+    }
+
+    #[test]
+    fn bytecode_verifier_rejects_stack_underflow() {
+        let bc=Bytecode{version:1,local_types:vec![],instructions:vec![Instruction::Add,Instruction::Halt]};
+        assert!(verify_bytecode(&bc).unwrap_err().contains("stack underflow"));
+    }
+
+    #[test]
+    fn bytecode_verifier_rejects_invalid_local_slot() {
+        let bc=Bytecode{version:1,local_types:vec![],instructions:vec![Instruction::LoadLocal(0),Instruction::Print,Instruction::Halt]};
+        assert!(verify_bytecode(&bc).unwrap_err().contains("invalid local slot"));
+    }
+
+    #[test]
+    fn bytecode_verifier_rejects_wrong_arithmetic_types() {
+        let bc=Bytecode{version:1,local_types:vec![],instructions:vec![Instruction::PushStr("x".into()),Instruction::PushInt(1),Instruction::Add,Instruction::Print,Instruction::Halt]};
+        assert!(verify_bytecode(&bc).unwrap_err().contains("arithmetic type error"));
+    }
+
+    #[test]
+    fn bytecode_verifier_rejects_code_after_halt() {
+        let bc=Bytecode{version:1,local_types:vec![],instructions:vec![Instruction::Halt,Instruction::Halt]};
+        assert!(verify_bytecode(&bc).unwrap_err().contains("instruction after Halt"));
+    }
+
+    #[test]
+    fn bytecode_vm_preserves_checked_overflow_behavior() {
+        let ast=parse_program("print(9223372036854775807 + 1);").unwrap();
+        let ir=lower_to_ir(&ast).unwrap();
+        let bc=compile_bytecode(&ir).unwrap();
+        assert!(execute_bytecode(&bc).unwrap_err().contains("integer overflow"));
+    }
+
 }
