@@ -54,10 +54,16 @@ The implementation lowers the parsed and statically checked bootstrap AST into a
 
 Expressions evaluate left-to-right. Binary arithmetic uses checked Int64 operations. Overflow is an error. Division truncates toward zero according to Rust's checked signed integer division semantics; division by zero is an error. String values may be printed but cannot be used in arithmetic. A program executes statements in source order and stops at the first error.
 
-## 8. Explicit non-goals of 0.1
+## 8. Bytecode v1 and VM (bootstrap implementation)
+
+Bytecode v1 is a deterministic stack-machine format with typed local slots. Its instructions are `PushInt`, `PushStr`, `LoadLocal`, `StoreLocal`, `Add`, `Sub`, `Mul`, `Div`, `Print`, and `Halt`. A bytecode module declares version `1` and the static type of each local slot. Compiled modules MUST terminate with exactly one reachable final `Halt`; the verifier rejects instructions after `Halt`, invalid or uninitialized local loads, repeated local stores, stack underflow, mismatched local types, non-integer arithmetic, and a non-empty stack at termination. The VM uses checked Int64 arithmetic and reports overflow and division by zero as runtime errors. This bytecode verifier is a structural/type-safety check for this straight-line subset, not a formal proof of compiler correctness, memory safety, or general VM safety.
+
+The source execution path now compiles the verified typed IR to bytecode, validates the bytecode, and executes it in the stack VM. There are no branches, calls, jumps, modules, exception handlers, or external effects in bytecode v1.
+
+## 9. Explicit non-goals of 0.1
 
 The bootstrap subset does not yet implement functions, modules, user-declared types, generics, contracts, proofs, bytecode, concurrency, agents, package management, or a secure sandbox. Their syntax and semantics must not be treated as stable until separately specified and tested.
 
-## 8. Future semantic requirements
+## 10. Future semantic requirements
 
 The full specification must define static semantics, operational semantics, effect semantics, memory/resource behavior, concurrency, module resolution, numeric exactness, exception behavior, contracts, proof obligations and version compatibility. No feature may be declared verified without a defined claim, assumptions, checker and evidence.
