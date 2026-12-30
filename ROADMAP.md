@@ -1,7 +1,7 @@
 # UVIL Implementation Roadmap
 
 **Planning horizon:** 24 months, subject to resources and evidence.  
-**Current status:** repository bootstrap and minimal interpreter implementation are in progress; all later milestones remain pending until their exit evidence is recorded.
+**Current status:** repository bootstrap, typed IR, bytecode compiler, and restricted stack VM are implemented; all later milestones remain pending until their exit evidence is recorded.
 
 Legend: `IMPLEMENTED` means code exists in the repository; `TESTED` means relevant tests ran and passed; `VERIFIED` means a stated formal property was checked by a defined checker; `PENDING` means not yet evidenced. No milestone is marked complete by schedule alone.
 
@@ -15,10 +15,10 @@ Legend: `IMPLEMENTED` means code exists in the repository; `TESTED` means releva
 | 6 | Parser and AST | Parser + malformed-input tests | IMPLEMENTED (bootstrap) |
 | 7 | Symbol resolution | Scope rules + tests | IMPLEMENTED (single sequential scope) |
 | 8 | Type checker and diagnostics | Static rejection suite | IMPLEMENTED (Int64/String subset; broader type system pending) |
-| 9 | Typed intermediate representation | Versioned typed IR + verifier + negative tests | IMPLEMENTED (bootstrap v1; restricted subset) |
-| 10 | Bytecode specification | Versioned stack bytecode v1 + verifier rules | IMPLEMENTED (bootstrap v1) |
-| 11 | Virtual machine | VM + conformance suite | IMPLEMENTED (bootstrap VM; conformance expansion in progress) |
-| 12 | Runtime and error system | Defined runtime behavior | IN PROGRESS (interpreter only) |
+| 9 | Typed intermediate representation | Versioned typed IR + verifier + negative tests | TESTED (bootstrap v1; restricted subset) |
+| 10 | Bytecode specification | Versioned stack bytecode v1 + verifier rules | TESTED (bootstrap v1) |
+| 11 | Virtual machine | VM + conformance suite | TESTED (bootstrap VM; conformance expansion in progress) |
+| 12 | Runtime and error system | Defined runtime behavior | IN PROGRESS (restricted stack VM; broader runtime pending) |
 | 13 | Contracts and invariants | Contract syntax and semantics | PENDING |
 | 14 | Proof-obligation generation | Sound obligation translation for subset | PENDING |
 | 15 | Proof certificate checker | Independent checker and negative corpus | PENDING |
