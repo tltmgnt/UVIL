@@ -1,14 +1,14 @@
 use std::{collections::HashMap, env, fs, process};
 
 #[derive(Debug, Clone, PartialEq)]
-enum Token { Let, Print, Ident(String), Int(i64), Str(String), Eq, Semi, Plus, Minus, Star, Slash, LParen, RParen, Eof }
+enum Token { Let, Print, Invariant, Ident(String), Int(i64), Str(String), Eq, Semi, Plus, Minus, Star, Slash, LParen, RParen, Eof }
 
 #[derive(Debug, Clone)]
 enum Expr { Int(i64), Str(String), Var(String), Binary(Box<Expr>, Op, Box<Expr>) }
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Op { Add, Sub, Mul, Div }
 #[derive(Debug)]
-enum Stmt { Let(String, Expr), Print(Expr) }
+enum Stmt { Let(String, Expr), Print(Expr), Invariant(Expr) }
 
 struct Lexer { chars: Vec<char>, pos: usize }
 impl Lexer {
@@ -20,7 +20,7 @@ impl Lexer {
         while let Some(c)=self.peek() {
             if c.is_whitespace(){self.bump();continue}
             if c.is_ascii_digit(){let mut n=String::new();while self.peek().is_some_and(|x|x.is_ascii_digit()){n.push(self.bump().unwrap());}out.push(Token::Int(n.parse().map_err(|_|"integer literal out of range")?));continue}
-            if c.is_ascii_alphabetic()||c=='_' {let mut s=String::new();while self.peek().is_some_and(|x|x.is_ascii_alphanumeric()||x=='_'){s.push(self.bump().unwrap());}out.push(match s.as_str(){"let"=>Token::Let,"print"=>Token::Print,_=>Token::Ident(s)});continue}
+            if c.is_ascii_alphabetic()||c=='_' {let mut s=String::new();while self.peek().is_some_and(|x|x.is_ascii_alphanumeric()||x=='_'){s.push(self.bump().unwrap());}out.push(match s.as_str(){"let"=>Token::Let,"print"=>Token::Print,"invariant"=>Token::Invariant,_=>Token::Ident(s)});continue}
             if c=='"' {self.bump();let mut s=String::new();loop{match self.bump(){Some('"')=>break,Some('\\')=>match self.bump(){Some('n')=>s.push('\n'),Some('t')=>s.push('\t'),Some('"')=>s.push('"'),Some('\\')=>s.push('\\'),Some(x)=>return Err(format!("unsupported escape \\{x}")),None=>return Err("unterminated escape".into())},Some(x)=>s.push(x),None=>return Err("unterminated string".into())}}out.push(Token::Str(s));continue}
             self.bump();out.push(match c{'='=>Token::Eq,';'=>Token::Semi,'+'=>Token::Plus,'-'=>Token::Minus,'*'=>Token::Star,'/'=>Token::Slash,'('=>Token::LParen,')'=>Token::RParen,_=>return Err(format!("unexpected character {c:?}"))});
         }
@@ -35,7 +35,7 @@ impl Parser {
     fn take(&mut self)->Token{let x=self.t[self.p].clone();self.p+=1;x}
     fn expect(&mut self,want:Token)->Result<(),String>{let got=self.take();if std::mem::discriminant(&got)==std::mem::discriminant(&want){Ok(())}else{Err(format!("expected {want:?}, got {got:?}"))}}
     fn program(&mut self)->Result<Vec<Stmt>,String>{let mut s=Vec::new();while *self.peek()!=Token::Eof{s.push(self.stmt()?);}Ok(s)}
-    fn stmt(&mut self)->Result<Stmt,String>{match self.take(){Token::Let=>{let n=match self.take(){Token::Ident(n)=>n,x=>return Err(format!("expected identifier, got {x:?}"))};self.expect(Token::Eq)?;let e=self.expr(0)?;self.expect(Token::Semi)?;Ok(Stmt::Let(n,e))},Token::Print=>{self.expect(Token::LParen)?;let e=self.expr(0)?;self.expect(Token::RParen)?;self.expect(Token::Semi)?;Ok(Stmt::Print(e))},x=>Err(format!("expected let or print statement, got {x:?}"))}}
+    fn stmt(&mut self)->Result<Stmt,String>{match self.take(){Token::Let=>{let n=match self.take(){Token::Ident(n)=>n,x=>return Err(format!("expected identifier, got {x:?}"))};self.expect(Token::Eq)?;let e=self.expr(0)?;self.expect(Token::Semi)?;Ok(Stmt::Let(n,e))},Token::Print=>{self.expect(Token::LParen)?;let e=self.expr(0)?;self.expect(Token::RParen)?;self.expect(Token::Semi)?;Ok(Stmt::Print(e))},Token::Invariant=>{self.expect(Token::LParen)?;let e=self.expr(0)?;self.expect(Token::RParen)?;self.expect(Token::Semi)?;Ok(Stmt::Invariant(e))},x=>Err(format!("expected let or print statement, got {x:?}"))}}
     fn expr(&mut self,min:u8)->Result<Expr,String>{let mut left=match self.take(){Token::Int(n)=>Expr::Int(n),Token::Str(s)=>Expr::Str(s),Token::Ident(n)=>Expr::Var(n),Token::LParen=>{let e=self.expr(0)?;self.expect(Token::RParen)?;e},Token::Minus=>{let rhs=self.expr(3)?;Expr::Binary(Box::new(Expr::Int(0)),Op::Sub,Box::new(rhs))},x=>return Err(format!("expected expression, got {x:?}"))};loop{let (prec,op)=match self.peek(){Token::Plus=>(1,Op::Add),Token::Minus=>(1,Op::Sub),Token::Star=>(2,Op::Mul),Token::Slash=>(2,Op::Div),_=>(0,Op::Add)};if prec==0||prec<min{break}self.take();let right=self.expr(prec+1)?;left=Expr::Binary(Box::new(left),op,Box::new(right));}Ok(left)}
 }
 
@@ -87,6 +87,7 @@ struct IrExpr {
 enum IrStmt {
     Let(String, IrExpr),
     Print(IrExpr),
+    Invariant(IrExpr),
 }
 
 #[derive(Debug, Clone)]
@@ -125,6 +126,11 @@ fn lower_to_ir(program: &[Stmt]) -> Result<TypedIr, String> {
             }
             Stmt::Print(expression) => {
                 statements.push(IrStmt::Print(lower_expr(expression, &types)?));
+            }
+            Stmt::Invariant(expression) => {
+                let lowered = lower_expr(expression, &types)?;
+                if lowered.ty != StaticType::Int { return Err("invariant expression must have type Int".into()); }
+                statements.push(IrStmt::Invariant(lowered));
             }
         }
     }
@@ -170,6 +176,10 @@ fn verify_ir(ir: &TypedIr) -> Result<(), String> {
                 env.insert(name.clone(), expression.ty);
             }
             IrStmt::Print(expression) => verify_ir_expr(expression, &env)?,
+            IrStmt::Invariant(expression) => {
+                verify_ir_expr(expression, &env)?;
+                if expression.ty != StaticType::Int { return Err("IR invariant expression must have type Int".into()); }
+            }
         }
     }
     Ok(())
@@ -178,7 +188,7 @@ fn verify_ir(ir: &TypedIr) -> Result<(), String> {
 
 
 #[derive(Debug, Clone, PartialEq)]
-enum Instruction { PushInt(i64), PushStr(String), LoadLocal(u16), StoreLocal(u16), Add, Sub, Mul, Div, Print, Halt }
+enum Instruction { PushInt(i64), PushStr(String), LoadLocal(u16), StoreLocal(u16), Add, Sub, Mul, Div, Print, CheckInvariant, Halt }
 
 #[derive(Debug, Clone)]
 struct Bytecode { version: u32, local_types: Vec<StaticType>, instructions: Vec<Instruction> }
@@ -207,6 +217,7 @@ fn compile_bytecode(ir: &TypedIr) -> Result<Bytecode,String> {
                 slots.insert(name.clone(),slot); local_types.push(e.ty); instructions.push(Instruction::StoreLocal(slot));
             }
             IrStmt::Print(e) => { emit_ir_expr(e,&slots,&mut instructions)?; instructions.push(Instruction::Print); }
+            IrStmt::Invariant(e) => { emit_ir_expr(e,&slots,&mut instructions)?; instructions.push(Instruction::CheckInvariant); }
         }
     }
     instructions.push(Instruction::Halt);
@@ -244,7 +255,10 @@ fn verify_bytecode(bc: &Bytecode) -> Result<(),String> {
                 if lhs!=StaticType::Int||rhs!=StaticType::Int { return Err(format!("arithmetic type error at pc {pc}")); }
                 stack.push(StaticType::Int);
             }
-            Instruction::Print=>{ stack.pop().ok_or_else(||format!("stack underflow at pc {pc}"))?; }
+            Instruction::Print|Instruction::CheckInvariant=>{
+                let actual=stack.pop().ok_or_else(||format!("stack underflow at pc {pc}"))?;
+                if matches!(ins, Instruction::CheckInvariant) && actual!=StaticType::Int { return Err(format!("invariant requires Int at pc {pc}")); }
+            }
             Instruction::Halt=>{
                 if !stack.is_empty() { return Err("non-empty stack at Halt".into()); }
                 if initialized.iter().any(|x|!x) { return Err("declared local is uninitialized".into()); }
@@ -277,6 +291,7 @@ enum RuntimeError {
     LocalLimitExceeded { count: usize, limit: usize },
     DivisionByZero { pc: usize },
     IntegerOverflow { pc: usize },
+    InvariantFailed { pc: usize },
     InternalInvariant { pc: usize, message: String },
 }
 
@@ -289,6 +304,7 @@ impl std::fmt::Display for RuntimeError {
             Self::LocalLimitExceeded { count, limit } => write!(f, "local count {count} exceeds limit {limit}"),
             Self::DivisionByZero { pc } => write!(f, "division by zero at pc {pc}"),
             Self::IntegerOverflow { pc } => write!(f, "integer overflow at pc {pc}"),
+            Self::InvariantFailed { pc } => write!(f, "invariant failed at pc {pc}"),
             Self::InternalInvariant { pc, message } => write!(f, "runtime invariant failed at pc {pc}: {message}"),
         }
     }
@@ -347,6 +363,11 @@ fn execute_bytecode_with_config(bc: &Bytecode, config: RuntimeConfig) -> Result<
             Instruction::Print => output.push(stack.pop().ok_or_else(|| RuntimeError::InternalInvariant {
                 pc, message: "stack underflow during print".into()
             })?),
+            Instruction::CheckInvariant => {
+                let value=stack.pop().ok_or_else(|| RuntimeError::InternalInvariant { pc, message: "stack underflow during invariant".into() })?;
+                match value { Value::Int(n) if n != 0 => {}, Value::Int(_) => return Err(RuntimeError::InvariantFailed { pc }),
+                    _ => return Err(RuntimeError::InternalInvariant { pc, message: "verified invariant received non-integer".into() }) }
+            }
             Instruction::Halt => break,
         }
     }
@@ -594,6 +615,34 @@ mod tests {
     fn runtime_rejects_invalid_bytecode_before_execution() {
         let bc = Bytecode { version: 99, local_types: vec![], instructions: vec![Instruction::Halt] };
         assert!(matches!(execute_bytecode(&bc), Err(RuntimeError::InvalidBytecode(_))));
+    }
+
+    #[test]
+    fn invariant_accepts_nonzero_integer_expression() {
+        let ast=parse_program("invariant(2 + 3); print(7);").unwrap();
+        let ir=lower_to_ir(&ast).unwrap();
+        let bc=compile_bytecode(&ir).unwrap();
+        assert_eq!(execute_bytecode(&bc).unwrap(), vec![Value::Int(7)]);
+    }
+
+    #[test]
+    fn invariant_rejects_zero_at_runtime() {
+        let ast=parse_program("invariant(1 - 1);").unwrap();
+        let ir=lower_to_ir(&ast).unwrap();
+        let bc=compile_bytecode(&ir).unwrap();
+        assert!(matches!(execute_bytecode(&bc), Err(RuntimeError::InvariantFailed { .. })));
+    }
+
+    #[test]
+    fn invariant_requires_integer_expression() {
+        let ast=parse_program("invariant(\"nonempty\");").unwrap();
+        assert!(lower_to_ir(&ast).unwrap_err().contains("invariant expression must have type Int"));
+    }
+
+    #[test]
+    fn bytecode_verifier_rejects_string_invariant() {
+        let bc=Bytecode { version:1, local_types:vec![], instructions:vec![Instruction::PushStr("x".into()),Instruction::CheckInvariant,Instruction::Halt] };
+        assert!(verify_bytecode(&bc).unwrap_err().contains("invariant requires Int"));
     }
 
 }
