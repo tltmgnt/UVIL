@@ -23,7 +23,9 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Release build
         run: cargo build --release
-      - name: CLI smoke test
+      - name: CLI check smoke test
+        run: cargo run --quiet -- check examples/hello.uv
+      - name: CLI execution smoke test
         shell: bash
         run: |
           output="$(cargo run --quiet -- run examples/hello.uv)"
