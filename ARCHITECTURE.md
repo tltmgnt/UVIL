@@ -4,10 +4,14 @@
 
 The first implementation is a small Rust-hosted compiler and stack VM:
 1. UTF-8 source is read from a file.
-2. Lexer converts characters into tokens.
-3. Recursive-descent / precedence-climbing parser builds an expression and statement representation.
-4. Type-directed lowering produces typed IR v1.\n5. The IR verifier checks version, declaration order, load existence, and operation/result types.\n6. The IR evaluator executes validated instructions with an immutable environment.
-5. Errors are reported to stderr and produce a non-zero process exit.
+2. The lexer converts characters into tokens.
+3. A recursive-descent / precedence-climbing parser builds the AST.
+4. Type-directed lowering produces typed IR v1.
+5. The IR verifier checks version, declaration order, load existence, and operation/result types.
+6. Bytecode lowering emits versioned stack instructions and typed local slots.
+7. The bytecode verifier checks stack effects, local initialization, and operation types.
+8. The stack VM executes validated bytecode.
+9. Errors are reported to stderr and produce a non-zero process exit.
 
 The bootstrap lowers source into typed IR v1, verifies it, lowers it into stack bytecode v1, verifies the bytecode, and executes it in a small stack VM. This is a restricted compiler/VM slice, not a complete language implementation.
 
