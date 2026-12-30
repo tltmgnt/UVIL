@@ -19,7 +19,7 @@ Legend: `IMPLEMENTED` means code exists in the repository; `TESTED` means releva
 | 10 | Bytecode specification | Versioned stack bytecode v1 + verifier rules | TESTED (bootstrap v1) |
 | 11 | Virtual machine | VM + conformance suite | TESTED (bootstrap VM; conformance expansion in progress) |
 | 12 | Runtime and error system | Defined runtime behavior | TESTED (bootstrap limits and structured VM errors; broader runtime pending) |
-| 13 | Contracts and invariants | Contract syntax and semantics | PENDING |
+| 13 | Contracts and invariants | Contract syntax and semantics | IN PROGRESS (runtime integer invariant primitive; pre/postconditions pending) |
 | 14 | Proof-obligation generation | Sound obligation translation for subset | PENDING |
 | 15 | Proof certificate checker | Independent checker and negative corpus | PENDING |
 | 16 | Assurance reporting | Provenance-bound assurance manifest | PENDING |
@@ -80,3 +80,10 @@ A green CI run is evidence only for the checks that ran. It does not prove all l
 - Runtime failures distinguish invalid bytecode, instruction/stack/local limit exhaustion, division by zero, integer overflow and internal invariant violations. Program-counter context is included where applicable.
 - Regression tests cover each resource limit, invalid bytecode rejection and arithmetic runtime errors. This is VM-level deterministic accounting, not an OS sandbox or comprehensive memory/time isolation.
 - CI evidence for this increment is pending until the workflow on the resulting commit completes successfully.
+
+
+## Invariant primitive implementation evidence
+
+- Source commit `c22e326e77e3d720c895b85d5699026aae49e834` adds `invariant(expression);`, static Int-only validation, a dedicated `CheckInvariant` bytecode instruction, verifier checks, and runtime failure with program-counter context.
+- Regression coverage includes nonzero success, zero failure, static rejection of String expressions, and malformed bytecode rejection.
+- This is a runtime assertion primitive, not a full contract system, state invariant proof, or function pre/postcondition facility. CI evidence is pending.
