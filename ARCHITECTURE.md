@@ -2,7 +2,7 @@
 
 ## Current executable slice
 
-The first implementation is a small Rust-hosted interpreter:
+The first implementation is a small Rust-hosted compiler and stack VM:
 1. UTF-8 source is read from a file.
 2. Lexer converts characters into tokens.
 3. Recursive-descent / precedence-climbing parser builds an expression and statement representation.
