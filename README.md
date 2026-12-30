@@ -19,7 +19,6 @@ This repository is at the greenfield bootstrap stage. The initial implementation
 | Typed IR / bytecode / VM | Bootstrap implementation; straight-line subset |
 | Bootstrap Int64/String type checker | Implemented |
 | Proof kernel and certificates | Planned |
-| Proof kernel and certificates | Planned |
 | Math, research, agent and epistemic modules | Planned |
 | Security, package manager and tooling | Planned |
 | UVIL 1.0 | Not released |
