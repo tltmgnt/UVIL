@@ -9,7 +9,7 @@ The first implementation is a small Rust-hosted interpreter:
 4. Type-directed lowering produces typed IR v1.\n5. The IR verifier checks version, declaration order, load existence, and operation/result types.\n6. The IR evaluator executes validated instructions with an immutable environment.
 5. Errors are reported to stderr and produce a non-zero process exit.
 
-The current bootstrap now lowers the parsed AST into versioned typed IR v1, validates that IR, and evaluates the validated IR. This is a compiler-pipeline increment, but there is still no bytecode backend or virtual machine.
+The bootstrap lowers source into typed IR v1, verifies it, lowers it into stack bytecode v1, verifies the bytecode, and executes it in a small stack VM. This is a restricted compiler/VM slice, not a complete language implementation.
 
 ## Target architecture
 
