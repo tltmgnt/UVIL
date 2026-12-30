@@ -16,8 +16,8 @@ Legend: `IMPLEMENTED` means code exists in the repository; `TESTED` means releva
 | 7 | Symbol resolution | Scope rules + tests | IMPLEMENTED (single sequential scope) |
 | 8 | Type checker and diagnostics | Static rejection suite | IMPLEMENTED (Int64/String subset; broader type system pending) |
 | 9 | Typed intermediate representation | Versioned typed IR + verifier + negative tests | IMPLEMENTED (bootstrap v1; restricted subset) |
-| 10 | Bytecode specification | Versioned bytecode format | PENDING |
-| 11 | Virtual machine | VM + conformance suite | PENDING |
+| 10 | Bytecode specification | Versioned stack bytecode v1 + verifier rules | IMPLEMENTED (bootstrap v1) |
+| 11 | Virtual machine | VM + conformance suite | IMPLEMENTED (bootstrap VM; conformance expansion in progress) |
 | 12 | Runtime and error system | Defined runtime behavior | IN PROGRESS (interpreter only) |
 | 13 | Contracts and invariants | Contract syntax and semantics | PENDING |
 | 14 | Proof-obligation generation | Sound obligation translation for subset | PENDING |
@@ -63,3 +63,10 @@ After grammar, typing and IR interfaces stabilize, compiler/frontend, proof/assu
 7. Release manifest and version compatibility policy are published.
 
 A green CI run is evidence only for the checks that ran. It does not prove all language properties.
+
+
+## Bytecode v1 implementation evidence
+
+- Commit `8099811`: adds a versioned stack-bytecode representation, AST-independent lowering from verified typed IR, a stack/type/local-state verifier, and a deterministic stack VM. The CLI execution path now runs bytecode.
+- Commit `eaae1d0`: adds positive execution tests and negative verifier tests for uninitialized locals, stack underflow, invalid slots, arithmetic type errors, code after Halt, and overflow.
+- CI evidence for these bytecode changes is pending; do not mark milestones 10 or 11 as tested until the workflow for the latest source commit passes.
