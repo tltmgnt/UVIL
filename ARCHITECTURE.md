@@ -10,10 +10,10 @@ The first implementation is a small Rust-hosted compiler and stack VM:
 5. The IR verifier checks version, declaration order, load existence, and operation/result types.
 6. Bytecode lowering emits versioned stack instructions and typed local slots.
 7. The bytecode verifier checks stack effects, local initialization, and operation types.
-8. The stack VM executes validated bytecode.
-9. Errors are reported to stderr and produce a non-zero process exit.
+8. The stack VM executes validated bytecode under deterministic instruction, operand-stack and local-slot limits.
+9. Structured runtime errors are rendered to stderr and produce a non-zero process exit.
 
-The bootstrap lowers source into typed IR v1, verifies it, lowers it into stack bytecode v1, verifies the bytecode, and executes it in a small stack VM. This is a restricted compiler/VM slice, not a complete language implementation.
+The bootstrap lowers source into typed IR v1, verifies it, lowers it into stack bytecode v1, verifies the bytecode, and executes it in a small stack VM. RuntimeConfig currently bounds instruction count, operand-stack depth and local-slot count. This is deterministic VM-level accounting, not an OS sandbox or comprehensive memory/time isolation. This is a restricted compiler/VM slice, not a complete language implementation.
 
 ## Target architecture
 
