@@ -13,8 +13,8 @@ Legend: `IMPLEMENTED` means code exists in the repository; `TESTED` means releva
 | 4 | Type-system design | Typing judgments and soundness plan | PENDING |
 | 5 | Tokenizer | Lexer + edge-case tests | IMPLEMENTED (bootstrap) |
 | 6 | Parser and AST | Parser + malformed-input tests | IMPLEMENTED (bootstrap) |
-| 7 | Symbol resolution | Scope rules + tests | PENDING |
-| 8 | Type checker and diagnostics | Static rejection suite | PENDING |
+| 7 | Symbol resolution | Scope rules + tests | IMPLEMENTED (single sequential scope) |
+| 8 | Type checker and diagnostics | Static rejection suite | IMPLEMENTED (Int64/String subset; broader type system pending) |
 | 9 | Typed intermediate representation | IR schema + verifier | PENDING |
 | 10 | Bytecode specification | Versioned bytecode format | PENDING |
 | 11 | Virtual machine | VM + conformance suite | PENDING |
@@ -40,7 +40,7 @@ Legend: `IMPLEMENTED` means code exists in the repository; `TESTED` means releva
 | 31 | Reproducible release candidate | Reproducible build and signed artifacts | PENDING |
 | 32 | UVIL 1.0 release review | All mandatory release gates accepted | PENDING |
 
-## Parallel workstreams
+## Current verified evidence\n\n- Commit `97b0f4c`: adds Int64/String static type inference, pre-execution checking, the `check` command, and static-checker regression tests.\n- Earlier bootstrap commit `7cadf6a`: CI passed unit tests, Clippy, release build and the interpreter CLI smoke test.\n- The new `check` CLI smoke test is included in CI; its result must be checked against the latest commit before claiming it passed.\n\n## Parallel workstreams
 
 After grammar, typing and IR interfaces stabilize, compiler/frontend, proof/assurance, runtime/security, mathematics, agent/research, and testing/tooling work can proceed in parallel. Integration is gated by versioned interfaces and conformance tests.
 
