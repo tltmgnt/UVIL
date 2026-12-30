@@ -1,0 +1,57 @@
+# UVIL Implementation Roadmap
+
+**Planning horizon:** 24 months, subject to resources and evidence.  
+**Current status:** repository bootstrap and minimal interpreter implementation are in progress; all later milestones remain pending until their exit evidence is recorded.
+
+Legend: `IMPLEMENTED` means code exists in the repository; `TESTED` means relevant tests ran and passed; `VERIFIED` means a stated formal property was checked by a defined checker; `PENDING` means not yet evidenced. No milestone is marked complete by schedule alone.
+
+| # | Milestone | Exit evidence | Status |
+|---:|---|---|---|
+| 1 | Language charter and design principles | Reviewed charter | IMPLEMENTED (initial) |
+| 2 | Normative specification | Versioned grammar, types and semantics | IN PROGRESS |
+| 3 | Grammar and syntax | Grammar + positive/negative corpus | IN PROGRESS |
+| 4 | Type-system design | Typing judgments and soundness plan | PENDING |
+| 5 | Tokenizer | Lexer + edge-case tests | IMPLEMENTED (bootstrap) |
+| 6 | Parser and AST | Parser + malformed-input tests | IMPLEMENTED (bootstrap) |
+| 7 | Symbol resolution | Scope rules + tests | PENDING |
+| 8 | Type checker and diagnostics | Static rejection suite | PENDING |
+| 9 | Typed intermediate representation | IR schema + verifier | PENDING |
+| 10 | Bytecode specification | Versioned bytecode format | PENDING |
+| 11 | Virtual machine | VM + conformance suite | PENDING |
+| 12 | Runtime and error system | Defined runtime behavior | IN PROGRESS (interpreter only) |
+| 13 | Contracts and invariants | Contract syntax and semantics | PENDING |
+| 14 | Proof-obligation generation | Sound obligation translation for subset | PENDING |
+| 15 | Proof certificate checker | Independent checker and negative corpus | PENDING |
+| 16 | Assurance reporting | Provenance-bound assurance manifest | PENDING |
+| 17 | Exact arithmetic | Rational/BigInt semantics and tests | PENDING |
+| 18 | Symbolic mathematics | Symbolic AST and rewrite semantics | PENDING |
+| 19 | Numerical/probabilistic computation | Error bounds and probability semantics | PENDING |
+| 20 | Scientific research framework | Reproducible experiment records | PENDING |
+| 21 | Agent language constructs | Agent grammar and semantics | PENDING |
+| 22 | Agent permissions/orchestration | Capability tests and sandbox boundary | PENDING |
+| 23 | Evidence/knowledge-state engine | State machine and transition tests | PENDING |
+| 24 | TECT / TECT-X integration | Auditable accept/reject/revalidate/escalate | PENDING |
+| 25 | Sandboxing and capability security | Threat model and adversarial tests | PENDING |
+| 26 | Adversarial verification | Fuzzing, mutation and abuse cases | PENDING |
+| 27 | Package manager and integrity | Lockfile, signatures and resolution tests | PENDING |
+| 28 | Debugger, LSP and documentation | Usable developer tooling | PENDING |
+| 29 | Conformance and differential testing | Published conformance report | PENDING |
+| 30 | Independent security/compiler audit | External audit report and dispositions | PENDING |
+| 31 | Reproducible release candidate | Reproducible build and signed artifacts | PENDING |
+| 32 | UVIL 1.0 release review | All mandatory release gates accepted | PENDING |
+
+## Parallel workstreams
+
+After grammar, typing and IR interfaces stabilize, compiler/frontend, proof/assurance, runtime/security, mathematics, agent/research, and testing/tooling work can proceed in parallel. Integration is gated by versioned interfaces and conformance tests.
+
+## Release gates
+
+1. Normative specification and conformance suite exist.
+2. Compiler and runtime behavior match the specification for the supported profile.
+3. No unresolved critical security findings.
+4. Proof checker has independent negative and positive test coverage.
+5. Reproducible builds and provenance are available.
+6. Known limitations and unsupported features are documented.
+7. Release manifest and version compatibility policy are published.
+
+A green CI run is evidence only for the checks that ran. It does not prove all language properties.
