@@ -69,4 +69,4 @@ A green CI run is evidence only for the checks that ran. It does not prove all l
 
 - Commit `8099811`: adds a versioned stack-bytecode representation, AST-independent lowering from verified typed IR, a stack/type/local-state verifier, and a deterministic stack VM. The CLI execution path now runs bytecode.
 - Commit `eaae1d0`: adds positive execution tests and negative verifier tests for uninitialized locals, stack underflow, invalid slots, arithmetic type errors, code after Halt, and overflow.
-- CI evidence for these bytecode changes is pending; do not mark milestones 10 or 11 as tested until the workflow for the latest source commit passes.
+- CI run `52804482922` passed at commit `7f40a4c0508ae0a4d78d53500841ae351a778d1e`: 27 tests passed; Clippy, release build, `uvil check`, and CLI execution smoke tests passed.
