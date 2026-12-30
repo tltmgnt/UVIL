@@ -6,10 +6,10 @@ The first implementation is a small Rust-hosted interpreter:
 1. UTF-8 source is read from a file.
 2. Lexer converts characters into tokens.
 3. Recursive-descent / precedence-climbing parser builds an expression and statement representation.
-4. Evaluator executes statements with an immutable environment.
+4. Type-directed lowering produces typed IR v1.\n5. The IR verifier checks version, declaration order, load existence, and operation/result types.\n6. The IR evaluator executes validated instructions with an immutable environment.
 5. Errors are reported to stderr and produce a non-zero process exit.
 
-This is a bootstrap interpreter, not yet a compiler or virtual machine.
+The current bootstrap now lowers the parsed AST into versioned typed IR v1, validates that IR, and evaluates the validated IR. This is a compiler-pipeline increment, but there is still no bytecode backend or virtual machine.
 
 ## Target architecture
 
