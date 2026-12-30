@@ -47,3 +47,8 @@ Mandatory verification failures block verified classification. Missing evidence 
 ## TGA-inspired gap tracking
 
 A future assurance dashboard may track structural, computational, domain, epistemic and governance gaps. Any weighted gap score is an engineering prioritization heuristic, not a proof or probability of correctness.
+
+
+## Runtime resource controls (bootstrap)
+
+The current stack VM enforces deterministic instruction-count, operand-stack-depth and local-slot limits through `RuntimeConfig`. Exceeding a limit fails execution with a structured runtime error; arithmetic overflow and division by zero are separately identified and include the bytecode program counter. These checks provide bounded behavior for the implemented straight-line bytecode profile only. They are not an OS sandbox, complete memory accounting, wall-clock timeout, concurrency control, or a formal proof of resource safety. Host allocations for strings, source parsing and diagnostic construction are not comprehensively quota-limited.
