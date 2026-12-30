@@ -176,6 +176,115 @@ fn verify_ir(ir: &TypedIr) -> Result<(), String> {
 }
 
 
+
+#[derive(Debug, Clone, PartialEq)]
+enum Instruction { PushInt(i64), PushStr(String), LoadLocal(u16), StoreLocal(u16), Add, Sub, Mul, Div, Print, Halt }
+
+#[derive(Debug, Clone)]
+struct Bytecode { version: u32, local_types: Vec<StaticType>, instructions: Vec<Instruction> }
+
+fn emit_ir_expr(e: &IrExpr, slots: &HashMap<String,u16>, out: &mut Vec<Instruction>) -> Result<(),String> {
+    match &e.kind {
+        IrExprKind::Int(n) => out.push(Instruction::PushInt(*n)),
+        IrExprKind::Str(v) => out.push(Instruction::PushStr(v.clone())),
+        IrExprKind::Load(name) => out.push(Instruction::LoadLocal(*slots.get(name).ok_or_else(||format!("missing bytecode slot for '{name}'"))?)),
+        IrExprKind::Binary(a,op,b) => {
+            emit_ir_expr(a,slots,out)?; emit_ir_expr(b,slots,out)?;
+            out.push(match op { Op::Add=>Instruction::Add, Op::Sub=>Instruction::Sub, Op::Mul=>Instruction::Mul, Op::Div=>Instruction::Div });
+        }
+    }
+    Ok(())
+}
+
+fn compile_bytecode(ir: &TypedIr) -> Result<Bytecode,String> {
+    verify_ir(ir)?;
+    let mut slots=HashMap::new(); let mut local_types=Vec::new(); let mut instructions=Vec::new();
+    for stmt in &ir.statements {
+        match stmt {
+            IrStmt::Let(name,e) => {
+                emit_ir_expr(e,&slots,&mut instructions)?;
+                let slot=u16::try_from(local_types.len()).map_err(|_|"too many locals for bytecode v1")?;
+                slots.insert(name.clone(),slot); local_types.push(e.ty); instructions.push(Instruction::StoreLocal(slot));
+            }
+            IrStmt::Print(e) => { emit_ir_expr(e,&slots,&mut instructions)?; instructions.push(Instruction::Print); }
+        }
+    }
+    instructions.push(Instruction::Halt);
+    Ok(Bytecode{version:1,local_types,instructions})
+}
+
+fn verify_bytecode(bc: &Bytecode) -> Result<(),String> {
+    if bc.version!=1 { return Err(format!("unsupported bytecode version {}",bc.version)); }
+    if bc.instructions.last()!=Some(&Instruction::Halt) { return Err("bytecode must end in Halt".into()); }
+    let mut stack:Vec<StaticType>=Vec::new();
+    let mut initialized=vec![false;bc.local_types.len()];
+    let mut halted=false;
+    for (pc,ins) in bc.instructions.iter().enumerate() {
+        if halted { return Err(format!("instruction after Halt at pc {pc}")); }
+        match ins {
+            Instruction::PushInt(_)=>stack.push(StaticType::Int),
+            Instruction::PushStr(_)=>stack.push(StaticType::Str),
+            Instruction::LoadLocal(slot)=>{
+                let i=usize::from(*slot);
+                let ty=*bc.local_types.get(i).ok_or_else(||format!("invalid local slot {slot} at pc {pc}"))?;
+                if !initialized[i] { return Err(format!("load from uninitialized local {slot} at pc {pc}")); }
+                stack.push(ty);
+            }
+            Instruction::StoreLocal(slot)=>{
+                let i=usize::from(*slot);
+                let ty=*bc.local_types.get(i).ok_or_else(||format!("invalid local slot {slot} at pc {pc}"))?;
+                let actual=stack.pop().ok_or_else(||format!("stack underflow at pc {pc}"))?;
+                if actual!=ty { return Err(format!("store type mismatch for local {slot} at pc {pc}")); }
+                if initialized[i] { return Err(format!("local {slot} stored more than once")); }
+                initialized[i]=true;
+            }
+            Instruction::Add|Instruction::Sub|Instruction::Mul|Instruction::Div=>{
+                let rhs=stack.pop().ok_or_else(||format!("stack underflow at pc {pc}"))?;
+                let lhs=stack.pop().ok_or_else(||format!("stack underflow at pc {pc}"))?;
+                if lhs!=StaticType::Int||rhs!=StaticType::Int { return Err(format!("arithmetic type error at pc {pc}")); }
+                stack.push(StaticType::Int);
+            }
+            Instruction::Print=>{ stack.pop().ok_or_else(||format!("stack underflow at pc {pc}"))?; }
+            Instruction::Halt=>{
+                if !stack.is_empty() { return Err("non-empty stack at Halt".into()); }
+                if initialized.iter().any(|x|!x) { return Err("declared local is uninitialized".into()); }
+                halted=true;
+            }
+        }
+    }
+    if !halted { return Err("missing Halt instruction".into()); }
+    Ok(())
+}
+
+fn execute_bytecode(bc: &Bytecode) -> Result<Vec<Value>,String> {
+    verify_bytecode(bc)?;
+    let mut stack:Vec<Value>=Vec::new();
+    let mut locals:Vec<Option<Value>>=vec![None;bc.local_types.len()];
+    let mut output=Vec::new();
+    for ins in &bc.instructions {
+        match ins {
+            Instruction::PushInt(n)=>stack.push(Value::Int(*n)),
+            Instruction::PushStr(v)=>stack.push(Value::Str(v.clone())),
+            Instruction::LoadLocal(slot)=>stack.push(locals[usize::from(*slot)].clone().ok_or_else(||format!("uninitialized local {slot}"))?),
+            Instruction::StoreLocal(slot)=>locals[usize::from(*slot)]=Some(stack.pop().ok_or("stack underflow")?),
+            Instruction::Add|Instruction::Sub|Instruction::Mul|Instruction::Div=>{
+                let rhs=stack.pop().ok_or("stack underflow")?; let lhs=stack.pop().ok_or("stack underflow")?;
+                let (Value::Int(x),Value::Int(y))=(lhs,rhs) else { return Err("verified bytecode arithmetic received non-integer".into()); };
+                let n=match ins {
+                    Instruction::Add=>x.checked_add(y), Instruction::Sub=>x.checked_sub(y),
+                    Instruction::Mul=>x.checked_mul(y),
+                    Instruction::Div if y==0=>return Err("division by zero".into()),
+                    Instruction::Div=>x.checked_div(y), _=>unreachable!()
+                }.ok_or("integer overflow")?;
+                stack.push(Value::Int(n));
+            }
+            Instruction::Print=>output.push(stack.pop().ok_or("stack underflow")?),
+            Instruction::Halt=>break,
+        }
+    }
+    Ok(output)
+}
+
 fn check(source: &str) -> Result<(), String> {
     let program = parse_program(source)?;
     let ir = lower_to_ir(&program)?;
