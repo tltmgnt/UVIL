@@ -60,22 +60,6 @@ fn infer_type(e: &Expr, env: &HashMap<String, StaticType>) -> Result<StaticType,
     }
 }
 
-fn type_check(program: &[Stmt]) -> Result<(), String> {
-    let mut env = HashMap::new();
-    for statement in program {
-        match statement {
-            Stmt::Let(name, expression) => {
-                if env.contains_key(name) {
-                    return Err(format!("variable '{name}' is already defined"));
-                }
-                let ty = infer_type(expression, &env)?;
-                env.insert(name.clone(), ty);
-            }
-            Stmt::Print(expression) => { infer_type(expression, &env)?; }
-        }
-    }
-    Ok(())
-}
 
 #[cfg(test)]
 fn eval(e:&Expr,env:&HashMap<String,Value>)->Result<Value,String>{match e{Expr::Int(n)=>Ok(Value::Int(*n)),Expr::Str(s)=>Ok(Value::Str(s.clone())),Expr::Var(n)=>env.get(n).cloned().ok_or_else(||format!("undefined variable '{n}'")),Expr::Binary(a,op,b)=>{let x=eval(a,env)?;let y=eval(b,env)?;match(x,y){(Value::Int(x),Value::Int(y))=>{let z=match op{Op::Add=>x.checked_add(y),Op::Sub=>x.checked_sub(y),Op::Mul=>x.checked_mul(y),Op::Div=>if y==0{return Err("division by zero".into())}else{x.checked_div(y)}}.ok_or("integer overflow")?;Ok(Value::Int(z))},_=>Err("arithmetic operators require integer operands".into())}}}}
