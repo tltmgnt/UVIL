@@ -54,4 +54,45 @@ mod tests {
     #[test] fn rejects_division_by_zero(){assert!(run("let x = 4 / 0; print(x);").is_err());}
     #[test] fn rejects_duplicate_binding(){assert!(run("let x = 1; let x = 2;").is_err());}
     #[test] fn rejects_bad_character(){assert!(run("print(@);").is_err());}
+    #[test]
+    fn evaluates_arithmetic_value() {
+        let tokens = Lexer::new("let result = 2 + 3 * 4;").tokens().unwrap();
+        let program = Parser::new(tokens).program().unwrap();
+        let mut env = HashMap::new();
+        if let Stmt::Let(_, expr) = &program[0] {
+            assert!(matches!(eval(expr, &env).unwrap(), Value::Int(14)));
+        } else { panic!("expected let statement"); }
+        env.clear();
+    }
+
+    #[test]
+    fn evaluates_negative_numbers() {
+        let tokens = Lexer::new("let result = -7;").tokens().unwrap();
+        let program = Parser::new(tokens).program().unwrap();
+        let env = HashMap::new();
+        if let Stmt::Let(_, expr) = &program[0] {
+            assert!(matches!(eval(expr, &env).unwrap(), Value::Int(-7)));
+        } else { panic!("expected let statement"); }
+    }
+
+    #[test]
+    fn rejects_integer_overflow() {
+        assert!(run("let x = 9223372036854775807 + 1; print(x);").is_err());
+    }
+
+    #[test]
+    fn rejects_missing_semicolon() {
+        assert!(run("let x = 1").is_err());
+    }
+
+    #[test]
+    fn rejects_string_arithmetic() {
+        assert!(run("let x = \"a\" + \"b\"; print(x);").is_err());
+    }
+
+    #[test]
+    fn parses_escaped_strings() {
+        assert!(run("print(\"line1\\nline2\");").is_ok());
+    }
+
 }
