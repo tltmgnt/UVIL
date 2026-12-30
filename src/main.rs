@@ -77,27 +77,163 @@ fn type_check(program: &[Stmt]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(test)]
 fn eval(e:&Expr,env:&HashMap<String,Value>)->Result<Value,String>{match e{Expr::Int(n)=>Ok(Value::Int(*n)),Expr::Str(s)=>Ok(Value::Str(s.clone())),Expr::Var(n)=>env.get(n).cloned().ok_or_else(||format!("undefined variable '{n}'")),Expr::Binary(a,op,b)=>{let x=eval(a,env)?;let y=eval(b,env)?;match(x,y){(Value::Int(x),Value::Int(y))=>{let z=match op{Op::Add=>x.checked_add(y),Op::Sub=>x.checked_sub(y),Op::Mul=>x.checked_mul(y),Op::Div=>if y==0{return Err("division by zero".into())}else{x.checked_div(y)}}.ok_or("integer overflow")?;Ok(Value::Int(z))},_=>Err("arithmetic operators require integer operands".into())}}}}
 fn parse_program(source: &str) -> Result<Vec<Stmt>, String> {
     let tokens = Lexer::new(source).tokens()?;
     Parser::new(tokens).program()
 }
 
+
+#[derive(Debug, Clone)]
+enum IrExprKind {
+    Int(i64),
+    Str(String),
+    Load(String),
+    Binary(Box<IrExpr>, Op, Box<IrExpr>),
+}
+
+#[derive(Debug, Clone)]
+struct IrExpr {
+    ty: StaticType,
+    kind: IrExprKind,
+}
+
+#[derive(Debug, Clone)]
+enum IrStmt {
+    Let(String, IrExpr),
+    Print(IrExpr),
+}
+
+#[derive(Debug, Clone)]
+struct TypedIr {
+    version: u32,
+    statements: Vec<IrStmt>,
+}
+
+fn lower_expr(expression: &Expr, env: &HashMap<String, StaticType>) -> Result<IrExpr, String> {
+    let ty = infer_type(expression, env)?;
+    let kind = match expression {
+        Expr::Int(value) => IrExprKind::Int(*value),
+        Expr::Str(value) => IrExprKind::Str(value.clone()),
+        Expr::Var(name) => IrExprKind::Load(name.clone()),
+        Expr::Binary(left, op, right) => IrExprKind::Binary(
+            Box::new(lower_expr(left, env)?),
+            *op,
+            Box::new(lower_expr(right, env)?),
+        ),
+    };
+    Ok(IrExpr { ty, kind })
+}
+
+fn lower_to_ir(program: &[Stmt]) -> Result<TypedIr, String> {
+    let mut types = HashMap::new();
+    let mut statements = Vec::new();
+    for statement in program {
+        match statement {
+            Stmt::Let(name, expression) => {
+                if types.contains_key(name) {
+                    return Err(format!("variable '{name}' is already defined"));
+                }
+                let lowered = lower_expr(expression, &types)?;
+                types.insert(name.clone(), lowered.ty);
+                statements.push(IrStmt::Let(name.clone(), lowered));
+            }
+            Stmt::Print(expression) => {
+                statements.push(IrStmt::Print(lower_expr(expression, &types)?));
+            }
+        }
+    }
+    Ok(TypedIr { version: 1, statements })
+}
+
+fn verify_ir_expr(expression: &IrExpr, env: &HashMap<String, StaticType>) -> Result<(), String> {
+    match &expression.kind {
+        IrExprKind::Int(_) if expression.ty == StaticType::Int => Ok(()),
+        IrExprKind::Str(_) if expression.ty == StaticType::Str => Ok(()),
+        IrExprKind::Load(name) => {
+            let actual = env.get(name).ok_or_else(|| format!("IR load of undefined variable '{name}'"))?;
+            if *actual == expression.ty { Ok(()) } else {
+                Err(format!("IR type mismatch for variable '{name}'"))
+            }
+        }
+        IrExprKind::Binary(left, _, right) => {
+            verify_ir_expr(left, env)?;
+            verify_ir_expr(right, env)?;
+            if left.ty == StaticType::Int && right.ty == StaticType::Int
+                && expression.ty == StaticType::Int {
+                Ok(())
+            } else {
+                Err("IR arithmetic instruction has invalid operand or result type".into())
+            }
+        }
+        _ => Err("IR constant has an invalid declared type".into()),
+    }
+}
+
+fn verify_ir(ir: &TypedIr) -> Result<(), String> {
+    if ir.version != 1 {
+        return Err(format!("unsupported typed IR version {}", ir.version));
+    }
+    let mut env = HashMap::new();
+    for statement in &ir.statements {
+        match statement {
+            IrStmt::Let(name, expression) => {
+                if env.contains_key(name) {
+                    return Err(format!("IR redefines variable '{name}'"));
+                }
+                verify_ir_expr(expression, &env)?;
+                env.insert(name.clone(), expression.ty);
+            }
+            IrStmt::Print(expression) => verify_ir_expr(expression, &env)?,
+        }
+    }
+    Ok(())
+}
+
+fn eval_ir_expr(expression: &IrExpr, env: &HashMap<String, Value>) -> Result<Value, String> {
+    match &expression.kind {
+        IrExprKind::Int(value) => Ok(Value::Int(*value)),
+        IrExprKind::Str(value) => Ok(Value::Str(value.clone())),
+        IrExprKind::Load(name) => env.get(name).cloned()
+            .ok_or_else(|| format!("undefined variable '{name}'")),
+        IrExprKind::Binary(left, op, right) => {
+            let lhs = eval_ir_expr(left, env)?;
+            let rhs = eval_ir_expr(right, env)?;
+            match (lhs, rhs) {
+                (Value::Int(x), Value::Int(y)) => {
+                    let result = match op {
+                        Op::Add => x.checked_add(y),
+                        Op::Sub => x.checked_sub(y),
+                        Op::Mul => x.checked_mul(y),
+                        Op::Div => if y == 0 { return Err("division by zero".into()); }
+                            else { x.checked_div(y) },
+                    }.ok_or("integer overflow")?;
+                    Ok(Value::Int(result))
+                }
+                _ => Err("verified IR contained non-integer arithmetic".into()),
+            }
+        }
+    }
+}
+
 fn check(source: &str) -> Result<(), String> {
     let program = parse_program(source)?;
-    type_check(&program)
+    let ir = lower_to_ir(&program)?;
+    verify_ir(&ir)
 }
 
 fn run(source: &str) -> Result<(), String> {
     let program = parse_program(source)?;
-    type_check(&program)?;
+    let ir = lower_to_ir(&program)?;
+    verify_ir(&ir)?;
     let mut env = HashMap::new();
-    for statement in program {
+    for statement in &ir.statements {
         match statement {
-            Stmt::Let(name, expression) => {
-                env.insert(name, eval(&expression, &env)?);
+            IrStmt::Let(name, expression) => {
+                env.insert(name.clone(), eval_ir_expr(expression, &env)?);
             }
-            Stmt::Print(expression) => match eval(&expression, &env)? {
+            IrStmt::Print(expression) => match eval_ir_expr(expression, &env)? {
                 Value::Int(number) => println!("{number}"),
                 Value::Str(value) => println!("{value}"),
             },
