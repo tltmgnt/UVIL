@@ -45,7 +45,9 @@ Legend: `IMPLEMENTED` means code exists in the repository; `TESTED` means releva
 - Commit `97b0f4c`: adds Int64/String static type inference, pre-execution checking, the `check` command, and static-checker regression tests.
 - Commit `0d18aeb`: adds versioned typed IR v1, AST-to-IR lowering, IR validation, and routes program execution through verified IR.
 - Commit `aa15f52`: adds positive and negative IR verifier tests, including undefined loads, arithmetic type mismatches, and unsupported IR versions.
-- Earlier CI run `52801507768` passed the then-current tests, Clippy, release build and CLI smoke tests at `e83a539`; the new IR commits require their own CI result before being called tested.
+- Commit `de11520`: removes the superseded AST-only type-check pass after IR lowering became the single type-checked path.
+- CI run `52801992170` passed at `de115207033d81fcb5e4fc683a2c47502fe0ae7b`: 20 tests passed; Clippy passed; release build passed; `check` and execution CLI smoke tests passed.
+- The successful CI run validates the bootstrap implementation and these checks only; it is not a formal proof or an independent compiler audit.
 \n\n## Parallel workstreams
 
 After grammar, typing and IR interfaces stabilize, compiler/frontend, proof/assurance, runtime/security, mathematics, agent/research, and testing/tooling work can proceed in parallel. Integration is gated by versioned interfaces and conformance tests.
