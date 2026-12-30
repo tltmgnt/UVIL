@@ -52,3 +52,8 @@ A future assurance dashboard may track structural, computational, domain, episte
 ## Runtime resource controls (bootstrap)
 
 The current stack VM enforces deterministic instruction-count, operand-stack-depth and local-slot limits through `RuntimeConfig`. Exceeding a limit fails execution with a structured runtime error; arithmetic overflow and division by zero are separately identified and include the bytecode program counter. These checks provide bounded behavior for the implemented straight-line bytecode profile only. They are not an OS sandbox, complete memory accounting, wall-clock timeout, concurrency control, or a formal proof of resource safety. Host allocations for strings, source parsing and diagnostic construction are not comprehensively quota-limited.
+
+
+## Invariant assertions (bootstrap)
+
+The `invariant(expression);` statement accepts an Int expression and fails at runtime when its value is zero. It is a checked assertion at one execution point, not a proof that a property holds across all reachable program states. It does not implement preconditions, postconditions, temporal invariants, or proof obligations. Such claims remain unavailable until a formal semantics and trusted proof-checking path exist.
