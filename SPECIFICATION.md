@@ -8,7 +8,7 @@ The words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY express normative requireme
 
 ## 2. Implemented bootstrap subset
 
-The initial interpreter supports:
+The initial interpreter and static checker support:
 - Decimal signed 64-bit integer literals.
 - Double-quoted strings with newline, tab, quote and backslash escapes.
 - Immutable, single-assignment `let name = expression;` bindings.
@@ -44,7 +44,7 @@ primary    = integer | string | identifier | "(", expression, ")" ;
 
 ## 5. Types and values
 
-The bootstrap evaluator has two runtime value classes: Int64 and String. Arithmetic operators accept only Int64 operands. Bindings are immutable and cannot be redefined in the same scope. Static type checking is not yet implemented; operand errors are detected during evaluation.
+The bootstrap evaluator has two runtime value classes: Int64 and String. The static checker infers these two types and rejects arithmetic unless both operands are Int64. Bindings are immutable and cannot be redefined in the same scope. The `check` command performs static validation before execution. User-declared types, functions, generics and a soundness proof for a larger type system are not yet implemented.
 
 ## 6. Evaluation semantics
 
@@ -52,7 +52,7 @@ Expressions evaluate left-to-right. Binary arithmetic uses checked Int64 operati
 
 ## 7. Explicit non-goals of 0.1
 
-The bootstrap subset does not yet implement functions, modules, static types, generics, contracts, proofs, bytecode, concurrency, agents, package management, or a secure sandbox. Their syntax and semantics must not be treated as stable until separately specified and tested.
+The bootstrap subset does not yet implement functions, modules, user-declared types, generics, contracts, proofs, bytecode, concurrency, agents, package management, or a secure sandbox. Their syntax and semantics must not be treated as stable until separately specified and tested.
 
 ## 8. Future semantic requirements
 
