@@ -10,7 +10,7 @@ UVIL is an independent language implementation. Rust is the implementation langu
 
 ## Project status
 
-This repository is at the greenfield bootstrap stage. The initial implementation is a deliberately small vertical slice with an Int64/String static checker and interpreter, not a claim that the full language or all roadmap milestones are complete.
+This repository is at the greenfield bootstrap stage. The initial implementation is a deliberately small vertical slice with an Int64/String static checker and compiler and VM, not a claim that the full language or all roadmap milestones are complete.
 
 | Area | Status |
 |---|---|
