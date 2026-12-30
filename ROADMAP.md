@@ -18,7 +18,7 @@ Legend: `IMPLEMENTED` means code exists in the repository; `TESTED` means releva
 | 9 | Typed intermediate representation | Versioned typed IR + verifier + negative tests | TESTED (bootstrap v1; restricted subset) |
 | 10 | Bytecode specification | Versioned stack bytecode v1 + verifier rules | TESTED (bootstrap v1) |
 | 11 | Virtual machine | VM + conformance suite | TESTED (bootstrap VM; conformance expansion in progress) |
-| 12 | Runtime and error system | Defined runtime behavior | IN PROGRESS (restricted stack VM; broader runtime pending) |
+| 12 | Runtime and error system | Defined runtime behavior | TESTED (bootstrap limits and structured VM errors; broader runtime pending) |
 | 13 | Contracts and invariants | Contract syntax and semantics | PENDING |
 | 14 | Proof-obligation generation | Sound obligation translation for subset | PENDING |
 | 15 | Proof certificate checker | Independent checker and negative corpus | PENDING |
@@ -72,3 +72,11 @@ A green CI run is evidence only for the checks that ran. It does not prove all l
 - Commit `8099811`: adds a versioned stack-bytecode representation, AST-independent lowering from verified typed IR, a stack/type/local-state verifier, and a deterministic stack VM. The CLI execution path now runs bytecode.
 - Commit `eaae1d0`: adds positive execution tests and negative verifier tests for uninitialized locals, stack underflow, invalid slots, arithmetic type errors, code after Halt, and overflow.
 - CI run `52804482922` passed at commit `7f40a4c0508ae0a4d78d53500841ae351a778d1e`: 27 tests passed; Clippy, release build, `uvil check`, and CLI execution smoke tests passed.
+
+
+## Runtime and error-system evidence
+
+- The bootstrap VM now applies configurable instruction-count, operand-stack-depth and local-slot limits, with defaults of 100,000 instructions, 1,024 stack values and 4,096 locals.
+- Runtime failures distinguish invalid bytecode, instruction/stack/local limit exhaustion, division by zero, integer overflow and internal invariant violations. Program-counter context is included where applicable.
+- Regression tests cover each resource limit, invalid bytecode rejection and arithmetic runtime errors. This is VM-level deterministic accounting, not an OS sandbox or comprehensive memory/time isolation.
+- CI evidence for this increment is pending until the workflow on the resulting commit completes successfully.
