@@ -256,33 +256,105 @@ fn verify_bytecode(bc: &Bytecode) -> Result<(),String> {
     Ok(())
 }
 
-fn execute_bytecode(bc: &Bytecode) -> Result<Vec<Value>,String> {
-    verify_bytecode(bc)?;
-    let mut stack:Vec<Value>=Vec::new();
-    let mut locals:Vec<Option<Value>>=vec![None;bc.local_types.len()];
-    let mut output=Vec::new();
-    for ins in &bc.instructions {
+#[derive(Debug, Clone, Copy)]
+struct RuntimeConfig {
+    max_instructions: usize,
+    max_stack_depth: usize,
+    max_locals: usize,
+}
+
+impl Default for RuntimeConfig {
+    fn default() -> Self {
+        Self { max_instructions: 100_000, max_stack_depth: 1_024, max_locals: 4_096 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum RuntimeError {
+    InvalidBytecode(String),
+    InstructionBudgetExceeded { pc: usize, limit: usize },
+    StackLimitExceeded { pc: usize, limit: usize },
+    LocalLimitExceeded { count: usize, limit: usize },
+    DivisionByZero { pc: usize },
+    IntegerOverflow { pc: usize },
+    InternalInvariant { pc: usize, message: String },
+}
+
+impl std::fmt::Display for RuntimeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidBytecode(message) => write!(f, "invalid bytecode: {message}"),
+            Self::InstructionBudgetExceeded { pc, limit } => write!(f, "instruction budget exceeded at pc {pc} (limit {limit})"),
+            Self::StackLimitExceeded { pc, limit } => write!(f, "stack depth limit exceeded at pc {pc} (limit {limit})"),
+            Self::LocalLimitExceeded { count, limit } => write!(f, "local count {count} exceeds limit {limit}"),
+            Self::DivisionByZero { pc } => write!(f, "division by zero at pc {pc}"),
+            Self::IntegerOverflow { pc } => write!(f, "integer overflow at pc {pc}"),
+            Self::InternalInvariant { pc, message } => write!(f, "runtime invariant failed at pc {pc}: {message}"),
+        }
+    }
+}
+
+fn push_runtime(stack: &mut Vec<Value>, value: Value, pc: usize, config: RuntimeConfig) -> Result<(), RuntimeError> {
+    if stack.len() >= config.max_stack_depth {
+        return Err(RuntimeError::StackLimitExceeded { pc, limit: config.max_stack_depth });
+    }
+    stack.push(value);
+    Ok(())
+}
+
+fn execute_bytecode_with_config(bc: &Bytecode, config: RuntimeConfig) -> Result<Vec<Value>, RuntimeError> {
+    verify_bytecode(bc).map_err(RuntimeError::InvalidBytecode)?;
+    if bc.local_types.len() > config.max_locals {
+        return Err(RuntimeError::LocalLimitExceeded { count: bc.local_types.len(), limit: config.max_locals });
+    }
+    let mut stack: Vec<Value> = Vec::new();
+    let mut locals: Vec<Option<Value>> = vec![None; bc.local_types.len()];
+    let mut output = Vec::new();
+    for (pc, ins) in bc.instructions.iter().enumerate() {
+        if pc >= config.max_instructions {
+            return Err(RuntimeError::InstructionBudgetExceeded { pc, limit: config.max_instructions });
+        }
         match ins {
-            Instruction::PushInt(n)=>stack.push(Value::Int(*n)),
-            Instruction::PushStr(v)=>stack.push(Value::Str(v.clone())),
-            Instruction::LoadLocal(slot)=>stack.push(locals[usize::from(*slot)].clone().ok_or_else(||format!("uninitialized local {slot}"))?),
-            Instruction::StoreLocal(slot)=>locals[usize::from(*slot)]=Some(stack.pop().ok_or("stack underflow")?),
-            Instruction::Add|Instruction::Sub|Instruction::Mul|Instruction::Div=>{
-                let rhs=stack.pop().ok_or("stack underflow")?; let lhs=stack.pop().ok_or("stack underflow")?;
-                let (Value::Int(x),Value::Int(y))=(lhs,rhs) else { return Err("verified bytecode arithmetic received non-integer".into()); };
-                let n=match ins {
-                    Instruction::Add=>x.checked_add(y), Instruction::Sub=>x.checked_sub(y),
-                    Instruction::Mul=>x.checked_mul(y),
-                    Instruction::Div if y==0=>return Err("division by zero".into()),
-                    Instruction::Div=>x.checked_div(y), _=>unreachable!()
-                }.ok_or("integer overflow")?;
-                stack.push(Value::Int(n));
+            Instruction::PushInt(n) => push_runtime(&mut stack, Value::Int(*n), pc, config)?,
+            Instruction::PushStr(v) => push_runtime(&mut stack, Value::Str(v.clone()), pc, config)?,
+            Instruction::LoadLocal(slot) => {
+                let value = locals.get(usize::from(*slot)).and_then(Clone::clone)
+                    .ok_or_else(|| RuntimeError::InternalInvariant { pc, message: format!("uninitialized or invalid local {slot}") })?;
+                push_runtime(&mut stack, value, pc, config)?;
             }
-            Instruction::Print=>output.push(stack.pop().ok_or("stack underflow")?),
-            Instruction::Halt=>break,
+            Instruction::StoreLocal(slot) => {
+                let value = stack.pop().ok_or_else(|| RuntimeError::InternalInvariant { pc, message: "stack underflow during store".into() })?;
+                let local = locals.get_mut(usize::from(*slot))
+                    .ok_or_else(|| RuntimeError::InternalInvariant { pc, message: format!("invalid local slot {slot}") })?;
+                *local = Some(value);
+            }
+            Instruction::Add | Instruction::Sub | Instruction::Mul | Instruction::Div => {
+                let rhs = stack.pop().ok_or_else(|| RuntimeError::InternalInvariant { pc, message: "stack underflow at right operand".into() })?;
+                let lhs = stack.pop().ok_or_else(|| RuntimeError::InternalInvariant { pc, message: "stack underflow at left operand".into() })?;
+                let (Value::Int(x), Value::Int(y)) = (lhs, rhs) else {
+                    return Err(RuntimeError::InternalInvariant { pc, message: "verified arithmetic received non-integer".into() });
+                };
+                let result = match ins {
+                    Instruction::Add => x.checked_add(y),
+                    Instruction::Sub => x.checked_sub(y),
+                    Instruction::Mul => x.checked_mul(y),
+                    Instruction::Div if y == 0 => return Err(RuntimeError::DivisionByZero { pc }),
+                    Instruction::Div => x.checked_div(y),
+                    _ => unreachable!(),
+                }.ok_or(RuntimeError::IntegerOverflow { pc })?;
+                push_runtime(&mut stack, Value::Int(result), pc, config)?;
+            }
+            Instruction::Print => output.push(stack.pop().ok_or_else(|| RuntimeError::InternalInvariant {
+                pc, message: "stack underflow during print".into()
+            })?),
+            Instruction::Halt => break,
         }
     }
     Ok(output)
+}
+
+fn execute_bytecode(bc: &Bytecode) -> Result<Vec<Value>, RuntimeError> {
+    execute_bytecode_with_config(bc, RuntimeConfig::default())
 }
 
 fn check(source: &str) -> Result<(), String> {
@@ -295,7 +367,7 @@ fn run(source: &str) -> Result<(), String> {
     let program = parse_program(source)?;
     let ir = lower_to_ir(&program)?;
     let bytecode = compile_bytecode(&ir)?;
-    for value in execute_bytecode(&bytecode)? {
+    for value in execute_bytecode(&bytecode).map_err(|error| error.to_string())? {
         match value { Value::Int(n)=>println!("{n}"), Value::Str(v)=>println!("{v}") }
     }
     Ok(())
@@ -484,7 +556,44 @@ mod tests {
         let ast=parse_program("print(9223372036854775807 + 1);").unwrap();
         let ir=lower_to_ir(&ast).unwrap();
         let bc=compile_bytecode(&ir).unwrap();
-        assert!(execute_bytecode(&bc).unwrap_err().contains("integer overflow"));
+        assert!(matches!(execute_bytecode(&bc), Err(RuntimeError::IntegerOverflow { .. })));
+    }
+
+    #[test]
+    fn runtime_enforces_instruction_budget() {
+        let ir = lower_to_ir(&parse_program("print(1);").unwrap()).unwrap();
+        let bc = compile_bytecode(&ir).unwrap();
+        let config = RuntimeConfig { max_instructions: 1, ..RuntimeConfig::default() };
+        assert!(matches!(execute_bytecode_with_config(&bc, config), Err(RuntimeError::InstructionBudgetExceeded { pc: 1, limit: 1 })));
+    }
+
+    #[test]
+    fn runtime_enforces_stack_depth_limit() {
+        let ir = lower_to_ir(&parse_program("print(1);").unwrap()).unwrap();
+        let bc = compile_bytecode(&ir).unwrap();
+        let config = RuntimeConfig { max_stack_depth: 0, ..RuntimeConfig::default() };
+        assert!(matches!(execute_bytecode_with_config(&bc, config), Err(RuntimeError::StackLimitExceeded { pc: 0, limit: 0 })));
+    }
+
+    #[test]
+    fn runtime_enforces_local_count_limit() {
+        let ir = lower_to_ir(&parse_program("let a = 1; print(a);").unwrap()).unwrap();
+        let bc = compile_bytecode(&ir).unwrap();
+        let config = RuntimeConfig { max_locals: 0, ..RuntimeConfig::default() };
+        assert!(matches!(execute_bytecode_with_config(&bc, config), Err(RuntimeError::LocalLimitExceeded { count: 1, limit: 0 })));
+    }
+
+    #[test]
+    fn runtime_reports_division_by_zero_with_program_counter() {
+        let ir = lower_to_ir(&parse_program("print(1 / 0);").unwrap()).unwrap();
+        let bc = compile_bytecode(&ir).unwrap();
+        assert!(matches!(execute_bytecode(&bc), Err(RuntimeError::DivisionByZero { .. })));
+    }
+
+    #[test]
+    fn runtime_rejects_invalid_bytecode_before_execution() {
+        let bc = Bytecode { version: 99, local_types: vec![], instructions: vec![Instruction::Halt] };
+        assert!(matches!(execute_bytecode(&bc), Err(RuntimeError::InvalidBytecode(_))));
     }
 
 }
