@@ -41,9 +41,91 @@ impl Parser {
 
 #[derive(Debug,Clone)]
 enum Value { Int(i64), Str(String) }
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum StaticType { Int, Str }
+
+fn infer_type(e: &Expr, env: &HashMap<String, StaticType>) -> Result<StaticType, String> {
+    match e {
+        Expr::Int(_) => Ok(StaticType::Int),
+        Expr::Str(_) => Ok(StaticType::Str),
+        Expr::Var(name) => env.get(name).copied().ok_or_else(|| format!("undefined variable '{name}'")),
+        Expr::Binary(left, _, right) => {
+            let left_type = infer_type(left, env)?;
+            let right_type = infer_type(right, env)?;
+            if left_type != StaticType::Int || right_type != StaticType::Int {
+                return Err("arithmetic operators require integer operands".into());
+            }
+            Ok(StaticType::Int)
+        }
+    }
+}
+
+fn type_check(program: &[Stmt]) -> Result<(), String> {
+    let mut env = HashMap::new();
+    for statement in program {
+        match statement {
+            Stmt::Let(name, expression) => {
+                if env.contains_key(name) {
+                    return Err(format!("variable '{name}' is already defined"));
+                }
+                let ty = infer_type(expression, &env)?;
+                env.insert(name.clone(), ty);
+            }
+            Stmt::Print(expression) => { infer_type(expression, &env)?; }
+        }
+    }
+    Ok(())
+}
+
 fn eval(e:&Expr,env:&HashMap<String,Value>)->Result<Value,String>{match e{Expr::Int(n)=>Ok(Value::Int(*n)),Expr::Str(s)=>Ok(Value::Str(s.clone())),Expr::Var(n)=>env.get(n).cloned().ok_or_else(||format!("undefined variable '{n}'")),Expr::Binary(a,op,b)=>{let x=eval(a,env)?;let y=eval(b,env)?;match(x,y){(Value::Int(x),Value::Int(y))=>{let z=match op{Op::Add=>x.checked_add(y),Op::Sub=>x.checked_sub(y),Op::Mul=>x.checked_mul(y),Op::Div=>if y==0{return Err("division by zero".into())}else{x.checked_div(y)}}.ok_or("integer overflow")?;Ok(Value::Int(z))},_=>Err("arithmetic operators require integer operands".into())}}}}
-fn run(source:&str)->Result<(),String>{let tokens=Lexer::new(source).tokens()?;let program=Parser::new(tokens).program()?;let mut env=HashMap::new();for s in program{match s{Stmt::Let(n,e)=>{if env.contains_key(&n){return Err(format!("variable '{n}' is already defined"));}env.insert(n,eval(&e,&env)?);},Stmt::Print(e)=>match eval(&e,&env)?{Value::Int(n)=>println!("{n}"),Value::Str(s)=>println!("{s}")}}}Ok(())}
-fn main(){let args:Vec<String>=env::args().collect();if args.len()!=3||args[1]!="run"{eprintln!("usage: uvil run <file.uv>");process::exit(2)}let source=fs::read_to_string(&args[2]).unwrap_or_else(|e|{eprintln!("{}: {e}",args[2]);process::exit(1)});if let Err(e)=run(&source){eprintln!("error: {e}");process::exit(1)}}
+fn parse_program(source: &str) -> Result<Vec<Stmt>, String> {
+    let tokens = Lexer::new(source).tokens()?;
+    Parser::new(tokens).program()
+}
+
+fn check(source: &str) -> Result<(), String> {
+    let program = parse_program(source)?;
+    type_check(&program)
+}
+
+fn run(source: &str) -> Result<(), String> {
+    let program = parse_program(source)?;
+    type_check(&program)?;
+    let mut env = HashMap::new();
+    for statement in program {
+        match statement {
+            Stmt::Let(name, expression) => {
+                env.insert(name, eval(&expression, &env)?);
+            }
+            Stmt::Print(expression) => match eval(&expression, &env)? {
+                Value::Int(number) => println!("{number}"),
+                Value::Str(value) => println!("{value}"),
+            },
+        }
+    }
+    Ok(())
+}
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    if args.len() != 3 || !matches!(args[1].as_str(), "run" | "check") {
+        eprintln!("usage: uvil <run|check> <file.uv>");
+        process::exit(2);
+    }
+    let source = fs::read_to_string(&args[2]).unwrap_or_else(|error| {
+        eprintln!("{}: {error}", args[2]);
+        process::exit(1)
+    });
+    let result = if args[1] == "check" {
+        check(&source).map(|()| println!("ok"))
+    } else {
+        run(&source)
+    };
+    if let Err(error) = result {
+        eprintln!("error: {error}");
+        process::exit(1);
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -88,6 +170,22 @@ mod tests {
     #[test]
     fn rejects_string_arithmetic() {
         assert!(run("let x = \"a\" + \"b\"; print(x);").is_err());
+    }
+
+    #[test]
+    fn static_checker_accepts_well_typed_program() {
+        assert!(check("let x = 2 + 3; print(x);").is_ok());
+    }
+
+    #[test]
+    fn static_checker_rejects_string_arithmetic() {
+        let error = check("let x = \"a\" + \"b\";").unwrap_err();
+        assert!(error.contains("integer operands"));
+    }
+
+    #[test]
+    fn static_checker_rejects_undefined_names() {
+        assert!(check("print(unknown);").unwrap_err().contains("undefined variable"));
     }
 
     #[test]
