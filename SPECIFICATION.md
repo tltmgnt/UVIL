@@ -46,11 +46,15 @@ primary    = integer | string | identifier | "(", expression, ")" ;
 
 The bootstrap evaluator has two runtime value classes: Int64 and String. The static checker infers these two types and rejects arithmetic unless both operands are Int64. Bindings are immutable and cannot be redefined in the same scope. The `check` command performs static validation before execution. User-declared types, functions, generics and a soundness proof for a larger type system are not yet implemented.
 
-## 6. Evaluation semantics
+## 6. Typed IR v1 (bootstrap implementation)
+
+The implementation lowers the parsed and statically checked bootstrap AST into a versioned typed IR. Each expression carries an inferred `Int` or `Str` type. IR operations include integer and string constants, variable loads, and integer arithmetic; statements include immutable bindings and print operations. The verifier rejects unsupported IR versions, loads before definition, duplicate definitions, and arithmetic instructions whose operand or result types are inconsistent. The interpreter executes the validated IR rather than directly evaluating the source AST. This verifier is an implementation integrity check, not a formal proof of compiler correctness or type soundness.
+
+## 7. Evaluation semantics
 
 Expressions evaluate left-to-right. Binary arithmetic uses checked Int64 operations. Overflow is an error. Division truncates toward zero according to Rust's checked signed integer division semantics; division by zero is an error. String values may be printed but cannot be used in arithmetic. A program executes statements in source order and stops at the first error.
 
-## 7. Explicit non-goals of 0.1
+## 8. Explicit non-goals of 0.1
 
 The bootstrap subset does not yet implement functions, modules, user-declared types, generics, contracts, proofs, bytecode, concurrency, agents, package management, or a secure sandbox. Their syntax and semantics must not be treated as stable until separately specified and tested.
 
