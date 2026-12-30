@@ -1,0 +1,59 @@
+# UVIL Language Specification (Draft 0.1)
+
+**Status:** Draft, intentionally incomplete. The implemented subset is narrower than the target language.
+
+## 1. Conformance vocabulary
+
+The words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY express normative requirements when written in uppercase. A conforming implementation must identify the specification version and the supported feature profile.
+
+## 2. Implemented bootstrap subset
+
+The initial interpreter supports:
+- Decimal signed 64-bit integer literals.
+- Double-quoted strings with newline, tab, quote and backslash escapes.
+- Immutable, single-assignment `let name = expression;` bindings.
+- `print(expression);` statements.
+- Integer addition, subtraction, multiplication and division.
+- Parentheses and conventional arithmetic precedence.
+- Undefined-name, duplicate-binding, division-by-zero, overflow and syntax errors.
+
+Example:
+
+```uvil
+let subtotal = 6 * 7;
+print("answer:");
+print(subtotal);
+```
+
+## 3. Lexical rules
+
+Identifiers begin with an ASCII letter or underscore and continue with ASCII letters, digits or underscores. Whitespace separates tokens and is otherwise insignificant. Comments, Unicode identifiers, multiline strings and numeric separators are not part of the bootstrap grammar.
+
+## 4. Grammar (bootstrap EBNF)
+
+```ebnf
+program    = { statement } ;
+statement  = "let", identifier, "=", expression, ";"
+           | "print", "(", expression, ")", ";" ;
+expression = sum ;
+sum        = product, { ("+" | "-"), product } ;
+product    = unary, { ("*" | "/"), unary } ;
+unary      = "-", unary | primary ;
+primary    = integer | string | identifier | "(", expression, ")" ;
+```
+
+## 5. Types and values
+
+The bootstrap evaluator has two runtime value classes: Int64 and String. Arithmetic operators accept only Int64 operands. Bindings are immutable and cannot be redefined in the same scope. Static type checking is not yet implemented; operand errors are detected during evaluation.
+
+## 6. Evaluation semantics
+
+Expressions evaluate left-to-right. Binary arithmetic uses checked Int64 operations. Overflow is an error. Division truncates toward zero according to Rust's checked signed integer division semantics; division by zero is an error. String values may be printed but cannot be used in arithmetic. A program executes statements in source order and stops at the first error.
+
+## 7. Explicit non-goals of 0.1
+
+The bootstrap subset does not yet implement functions, modules, static types, generics, contracts, proofs, bytecode, concurrency, agents, package management, or a secure sandbox. Their syntax and semantics must not be treated as stable until separately specified and tested.
+
+## 8. Future semantic requirements
+
+The full specification must define static semantics, operational semantics, effect semantics, memory/resource behavior, concurrency, module resolution, numeric exactness, exception behavior, contracts, proof obligations and version compatibility. No feature may be declared verified without a defined claim, assumptions, checker and evidence.
