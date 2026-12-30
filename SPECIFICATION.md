@@ -62,7 +62,7 @@ The source execution path now compiles the verified typed IR to bytecode, valida
 
 ## 9. Explicit non-goals of 0.1
 
-The bootstrap subset does not yet implement functions, modules, user-declared types, generics, contracts, proofs, bytecode, concurrency, agents, package management, or a secure sandbox. Their syntax and semantics must not be treated as stable until separately specified and tested.
+The bootstrap subset does not yet implement functions, modules, user-declared types, generics, contracts, proofs, concurrency, agents, package management, or a secure sandbox. Their syntax and semantics must not be treated as stable until separately specified and tested.
 
 ## 10. Future semantic requirements
 
